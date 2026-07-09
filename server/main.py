@@ -55,7 +55,7 @@ SENSITIVE_CONFIG_KEYS = {
     "secret",
     "token",
 }
-SKIPPED_REQUEST_LOG_PATHS = {"/api/health", "/docs", "/redoc", "/openapi.json"}
+SKIPPED_REQUEST_LOG_PATHS = {"/health", "/api/health", "/docs", "/redoc", "/openapi.json"}
 SKIPPED_REQUEST_LOG_PREFIXES = ("/requests",)
 
 BUNDLED_LLM_PROVIDERS = ("openai", "anthropic", "gemini")
@@ -112,9 +112,23 @@ POSTGRES_PASSWORD = os.environ.get("POSTGRES_PASSWORD", "postgres")
 POSTGRES_COLLECTION_NAME = os.environ.get("POSTGRES_COLLECTION_NAME", "memories")
 
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
+GOOGLE_API_KEY = os.environ.get("GOOGLE_API_KEY")
 HISTORY_DB_PATH = os.environ.get("HISTORY_DB_PATH", "/app/history/history.db")
-DEFAULT_LLM_MODEL = os.environ.get("MEM0_DEFAULT_LLM_MODEL", "gpt-4.1-nano-2025-04-14")
-DEFAULT_EMBEDDER_MODEL = os.environ.get("MEM0_DEFAULT_EMBEDDER_MODEL", "text-embedding-3-small")
+DEFAULT_LLM_PROVIDER = os.environ.get("MEM0_DEFAULT_LLM_PROVIDER") or ("gemini" if GOOGLE_API_KEY else "openai")
+DEFAULT_EMBEDDER_PROVIDER = os.environ.get("MEM0_DEFAULT_EMBEDDER_PROVIDER") or (
+    "gemini" if GOOGLE_API_KEY else "openai"
+)
+DEFAULT_LLM_MODEL = os.environ.get(
+    "MEM0_DEFAULT_LLM_MODEL",
+    "gemini-3.1-pro-preview" if DEFAULT_LLM_PROVIDER == "gemini" else "gpt-4.1-nano-2025-04-14",
+)
+DEFAULT_EMBEDDER_MODEL = os.environ.get(
+    "MEM0_DEFAULT_EMBEDDER_MODEL",
+    "models/gemini-embedding-001" if DEFAULT_EMBEDDER_PROVIDER == "gemini" else "text-embedding-3-small",
+)
+DEFAULT_EMBEDDER_DIMS = int(os.environ.get("MEM0_DEFAULT_EMBEDDER_DIMS", "1536"))
+DEFAULT_LLM_API_KEY = GOOGLE_API_KEY if DEFAULT_LLM_PROVIDER == "gemini" else OPENAI_API_KEY
+DEFAULT_EMBEDDER_API_KEY = GOOGLE_API_KEY if DEFAULT_EMBEDDER_PROVIDER == "gemini" else OPENAI_API_KEY
 
 DEFAULT_CONFIG = {
     "version": "v1.1",
@@ -130,10 +144,18 @@ DEFAULT_CONFIG = {
         },
     },
     "llm": {
-        "provider": "openai",
-        "config": {"api_key": OPENAI_API_KEY, "temperature": 0.2, "model": DEFAULT_LLM_MODEL},
+        "provider": DEFAULT_LLM_PROVIDER,
+        "config": {"api_key": DEFAULT_LLM_API_KEY, "temperature": 0.2, "model": DEFAULT_LLM_MODEL},
     },
-    "embedder": {"provider": "openai", "config": {"api_key": OPENAI_API_KEY, "model": DEFAULT_EMBEDDER_MODEL}},
+    "embedder": {
+        "provider": DEFAULT_EMBEDDER_PROVIDER,
+        "config": {
+            "api_key": DEFAULT_EMBEDDER_API_KEY,
+            "model": DEFAULT_EMBEDDER_MODEL,
+            "embedding_dims": DEFAULT_EMBEDDER_DIMS,
+            "output_dimensionality": DEFAULT_EMBEDDER_DIMS,
+        },
+    },
     "history_db_path": HISTORY_DB_PATH,
 }
 
@@ -169,6 +191,12 @@ app.include_router(auth_router.router)
 app.include_router(api_keys_router.router)
 app.include_router(entities_router.router)
 app.include_router(requests_router.router)
+
+
+@app.get("/health", include_in_schema=False)
+@app.get("/api/health", include_in_schema=False)
+def health():
+    return {"ok": True, "status": "live"}
 
 
 class Message(BaseModel):
