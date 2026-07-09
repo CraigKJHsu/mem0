@@ -106,6 +106,62 @@ Wire the command into cron or a systemd timer in production. The `created_at` co
 - API: `http://localhost:8888`
 - OpenAPI docs: `http://localhost:8888/docs`
 
+## Local macOS launchd runtime
+
+The Hermes-OpenClaw AI Operations Hub can run Mem0 without Docker by using a
+Python virtual environment, host Postgres with pgvector, and a user launchd
+service. Docker Compose remains available for development, but this is the
+local non-container runtime path.
+
+Prerequisites:
+
+- Python 3.12
+- Postgres listening on `127.0.0.1:5432`
+- pgvector available in that Postgres install
+
+Create the virtual environment and install dependencies:
+
+```bash
+cd server
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+Copy `.env.example` to `.env`, set the required secrets, and change these local
+runtime values:
+
+```bash
+POSTGRES_HOST=127.0.0.1
+POSTGRES_PORT=5432
+HISTORY_DB_PATH=/Users/kj/my_agent_team/mem0/server/history/history.db
+```
+
+Prepare Postgres before first launch:
+
+```bash
+createdb mem0_app
+psql -d postgres -c "CREATE EXTENSION IF NOT EXISTS vector;"
+psql -d mem0_app -c "CREATE EXTENSION IF NOT EXISTS vector;"
+set -a; . ./.env; set +a
+.venv/bin/alembic upgrade head
+```
+
+Install and start the launchd service:
+
+```bash
+mkdir -p /Users/kj/.mem0/logs history
+cp launchd/ai.mem0.server.plist ~/Library/LaunchAgents/ai.mem0.server.plist
+launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/ai.mem0.server.plist
+launchctl kickstart -k "gui/$(id -u)/ai.mem0.server"
+```
+
+Verify it:
+
+```bash
+launchctl print "gui/$(id -u)/ai.mem0.server"
+curl -fsS http://127.0.0.1:8888/health
+```
+
 ## Dashboard
 
 Once logged in, the dashboard exposes:

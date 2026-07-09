@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>ai.mem0.server</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/kj/my_agent_team/mem0/server/scripts/run_launchd.sh</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/kj/my_agent_team/mem0/server</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/Users/kj/.mem0/logs/server.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/kj/.mem0/logs/server.err.log</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/Users/kj/my_agent_team/mem0/server/.venv/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+</dict>
+</plist>
