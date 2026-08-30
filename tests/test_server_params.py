@@ -56,6 +56,44 @@ def mock_memory(_mock_memory):
 
 
 # ===========================================================================
+# OpenClaw path compatibility
+# ===========================================================================
+
+class TestTrailingSlashCompatibility:
+    """OpenClaw normalizes configured Mem0 collection endpoints with `/`."""
+
+    def test_search_trailing_slash_is_directly_accepted(self, client, mock_memory):
+        resp = client.post(
+            "/search/",
+            json={"query": "food", "user_id": "u1"},
+            follow_redirects=False,
+        )
+        assert resp.status_code == 200
+        mock_memory.search.assert_called_once()
+
+    def test_add_trailing_slash_is_directly_accepted(self, client, mock_memory):
+        resp = client.post(
+            "/memories/",
+            json={
+                "messages": [{"role": "user", "content": "hello"}],
+                "user_id": "u1",
+            },
+            follow_redirects=False,
+        )
+        assert resp.status_code == 200
+        mock_memory.add.assert_called_once()
+
+    def test_list_trailing_slash_is_directly_accepted(self, client, mock_memory):
+        resp = client.get(
+            "/memories/",
+            params={"user_id": "u1"},
+            follow_redirects=False,
+        )
+        assert resp.status_code == 200
+        mock_memory.get_all.assert_called_once()
+
+
+# ===========================================================================
 # SearchRequest: top_k parameter
 # ===========================================================================
 

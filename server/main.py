@@ -127,6 +127,8 @@ DEFAULT_EMBEDDER_MODEL = os.environ.get(
     "models/gemini-embedding-001" if DEFAULT_EMBEDDER_PROVIDER == "gemini" else "text-embedding-3-small",
 )
 DEFAULT_EMBEDDER_DIMS = int(os.environ.get("MEM0_DEFAULT_EMBEDDER_DIMS", "1536"))
+DEFAULT_LLM_TEMPERATURE = float(os.environ.get("MEM0_DEFAULT_LLM_TEMPERATURE", "0.2"))
+DEFAULT_LLM_TOP_P = float(os.environ.get("MEM0_DEFAULT_LLM_TOP_P", "0.1"))
 DEFAULT_LLM_API_KEY = GOOGLE_API_KEY if DEFAULT_LLM_PROVIDER == "gemini" else OPENAI_API_KEY
 DEFAULT_EMBEDDER_API_KEY = GOOGLE_API_KEY if DEFAULT_EMBEDDER_PROVIDER == "gemini" else OPENAI_API_KEY
 
@@ -145,7 +147,12 @@ DEFAULT_CONFIG = {
     },
     "llm": {
         "provider": DEFAULT_LLM_PROVIDER,
-        "config": {"api_key": DEFAULT_LLM_API_KEY, "temperature": 0.2, "model": DEFAULT_LLM_MODEL},
+        "config": {
+            "api_key": DEFAULT_LLM_API_KEY,
+            "temperature": DEFAULT_LLM_TEMPERATURE,
+            "top_p": DEFAULT_LLM_TOP_P,
+            "model": DEFAULT_LLM_MODEL,
+        },
     },
     "embedder": {
         "provider": DEFAULT_EMBEDDER_PROVIDER,
@@ -392,6 +399,7 @@ def generate_instructions(req: GenerateInstructionsRequest, _auth=Depends(verify
 
 
 @app.post("/memories", summary="Create memories")
+@app.post("/memories/", include_in_schema=False)
 def add_memory(memory_create: MemoryCreate, _auth=Depends(verify_auth)):
     """Store new memories."""
     if not any([memory_create.user_id, memory_create.agent_id, memory_create.run_id]):
@@ -409,7 +417,10 @@ def add_memory(memory_create: MemoryCreate, _auth=Depends(verify_auth)):
         raise upstream_error()
 
 
-ALL_MEMORIES_LIMIT = 1000
+# Keep the regular API bounded while allowing an admin to export the complete
+# local collection during provider migrations.  The current store already
+# exceeds the former 1,000-row ceiling, which made a lossless export impossible.
+ALL_MEMORIES_LIMIT = 10_000
 _RESERVED_PAYLOAD_KEYS = {"data", "user_id", "agent_id", "run_id", "hash", "created_at", "updated_at", "expiration_date"}
 
 
@@ -436,6 +447,7 @@ def _list_all_memories(limit: int = ALL_MEMORIES_LIMIT) -> Dict[str, Any]:
 
 
 @app.get("/memories", summary="Get memories")
+@app.get("/memories/", include_in_schema=False)
 def get_all_memories(
     request: Request,
     user_id: Optional[str] = None,
@@ -477,6 +489,7 @@ def get_memory(memory_id: str, _auth=Depends(verify_auth)):
 
 
 @app.post("/search", summary="Search memories")
+@app.post("/search/", include_in_schema=False)
 def search_memories(search_req: SearchRequest, _auth=Depends(verify_auth)):
     """Search for memories based on a query."""
     try:
